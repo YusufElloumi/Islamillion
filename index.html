@@ -161,6 +161,28 @@ p { color: var(--muted); margin: 0 0 12px; }
 .below-input { display: flex; justify-content: space-between; align-items: center; min-height: 44px; gap: 12px; color: var(--muted); font-size: 18px; text-shadow: 2px 2px #000; }
 .inline-error { color: #ffb3c4; min-height: 28px; font-size: 21px; text-align: center; text-shadow: 2px 2px #000; }
 
+/* Journey trail: the traveler walks further the rarer the answer */
+.trail { position: relative; height: 74px; width: min(720px, 100%); margin: 10px auto 0; clip-path: var(--cut); background: #0f1030dd; --p: 0; --dur: 0ms; --steps: 1; }
+.trail .road, .trail .walked { position: absolute; left: 48px; right: 48px; bottom: 18px; height: 4px; }
+.trail .road { background: repeating-linear-gradient(90deg, #6f6a8f 0 8px, transparent 8px 14px); }
+.trail .walked { right: auto; width: calc((100% - 96px) * var(--p)); background: var(--gold); box-shadow: 0 0 8px #f2c14e88; transition: width var(--dur) steps(var(--steps)); }
+.trail .end { position: absolute; bottom: 10px; width: 32px; height: 32px; }
+.trail .end.start { left: 8px; } .trail .end.finish { right: 8px; }
+.trail .rider { position: absolute; bottom: 20px; width: 40px; height: 26px; left: calc(28px + (100% - 96px) * var(--p)); transition: left var(--dur) steps(var(--steps)); z-index: 2; }
+.trail .rider img { width: 40px; height: 26px; display: block; }
+.trail .rider.walking img { animation: trot .24s steps(2) infinite; }
+.trail .rider.arrived img { animation: floaty 1.2s steps(6) 2; }
+.trail .rider.stumble img { animation: stumble .5s steps(5); }
+@keyframes trot { 50% { transform: translateY(-3px); } }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes stumble { 20% { transform: translateX(-4px) rotate(-6deg); } 40% { transform: translateX(3px); } 60% { transform: translateX(-2px) rotate(4deg); } 80% { transform: translateX(1px); } }
+.trail .km { position: absolute; top: 6px; left: 0; right: 0; text-align: center; font: 600 12px var(--font-px); letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+.trail .km b { color: var(--gold); font-weight: 400; }
+.trail .gainpop { position: absolute; bottom: 48px; font: 12px var(--font-num); color: var(--tier); text-shadow: 2px 2px #000; white-space: nowrap; animation: rise 1.4s steps(10) forwards; pointer-events: none; z-index: 3; }
+@keyframes rise { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -26px); } }
+.trail .dust { position: absolute; bottom: 20px; width: 4px; height: 4px; background: #d9b077; animation: dust .7s steps(5) forwards; pointer-events: none; }
+@keyframes dust { to { opacity: 0; transform: translate(-14px, -10px); } }
+
 /* Reward */
 .reward { width: min(540px, 100%); text-align: center; margin: clamp(24px, 6vh, 70px) auto 0; padding: 28px 24px; box-shadow: 0 0 0 2px var(--tier) inset, 0 0 40px color-mix(in srgb, var(--tier) 25%, transparent); }
 .reward .tier-icon { width: 112px; height: 112px; display: block; margin: 0 auto 6px; }
@@ -330,6 +352,7 @@ dialog li { margin: 4px 0; }
         <div class="hud-box"><div class="hud-label" data-copy="hudScore"></div><div class="hud-val score" id="hud-score">0</div></div>
       </div>
 
+      <div class="trail" id="trail-game" data-trail></div>
       <div class="stage" id="stage-ask">
         <div class="question-card pixel-panel">
           <div class="eyebrow" id="prompt-num"></div>
@@ -366,6 +389,7 @@ dialog li { margin: 4px 0; }
     <section class="screen" id="screen-results" hidden>
       <div class="results">
         <div class="results-head">
+          <div class="trail" id="trail-results" data-trail></div>
           <div class="eyebrow" id="results-eyebrow"></div>
           <h2 id="results-title"></h2>
           <div class="big-score"><span id="total-score">0</span><span> / <span id="total-max">700</span></span></div>
@@ -699,7 +723,9 @@ const PAL = {
   k: "#15151c", K: "#2b2b36",                         // kaaba black
   m: "#f7f3e8",                                       // marble
   p: "#3a2f55", P: "#4d3a5c",                         // dusk dune
-  x: "#6f6a8f"                                        // grey
+  x: "#6f6a8f",                                       // grey
+  r: "#c0392b", R: "#e8564a",                         // saddle blanket
+  h: "#e0b066", H: "#8a5a2b"                          // camel hide
 };
 const SPRITES = {
   desert: [
@@ -821,6 +847,20 @@ const SPRITES = {
     "..ssssssssssssss",
     "SSSSSSSSSSSSSSSS",
     "SSSSSSSSSSSSSSSS"],
+  traveler: [
+    "...............hh...",
+    "..............hhhh..",
+    "..............hh.hh.",
+    "......rrr.....hh....",
+    ".....rRRRr....hh....",
+    "....hhhhhhh..hh.....",
+    "..y.hhhhhhhhhhh.....",
+    "..yhhhhhhhhhhhh.....",
+    "..hhhhhhhhhhhh......",
+    "..h.hh......hh......",
+    "....h.h....h.h......",
+    "....h.h....h.h......",
+    "...HH.HH..HH.HH....."],
   camel: [
     "...............bb...",
     "..............bbbb..",
@@ -925,6 +965,40 @@ const pxImg = (name, cls) => { const i = el("img", { class: "px " + (cls || ""),
 
 let DATA = null, G = null, todayKey = null, previewDay = false;
 
+/* ---------- Journey trail ---------- */
+function makeTrail(node) {
+  node.innerHTML = "";
+  const road = el("div", { class: "road" }), walked = el("div", { class: "walked" });
+  const start = pxImg("desert", "end start"), finish = pxImg("makkah", "end finish");
+  const rider = el("div", { class: "rider" }); rider.append(pxImg("traveler"));
+  const km = el("div", { class: "km" });
+  node.append(km, road, walked, start, finish, rider);
+  let timer = null, pos = 0;
+  const label = (total, max) => { km.innerHTML = ""; km.append("Distance ", setNumText(el("b"), `${(total * 10).toLocaleString("en-US")} / ${(max * 10).toLocaleString("en-US")} km`), " to Makkah"); };
+  return {
+    reset(max) { clearTimeout(timer); pos = 0; node.style.setProperty("--dur", "0ms"); node.style.setProperty("--p", 0); rider.className = "rider"; label(0, max); },
+    /** Walk forward: distance and walk time scale with the points just earned. */
+    advance(total, max, points, tier) {
+      clearTimeout(timer);
+      rider.className = "rider";
+      void rider.offsetWidth;
+      label(total, max);
+      if (!points) { rider.classList.add("stumble"); return; }
+      const dur = Math.min(2600, 500 + points * 14), steps = Math.min(40, Math.max(4, Math.round(points / 5)));
+      pos = total / max;
+      node.style.setProperty("--dur", dur + "ms"); node.style.setProperty("--steps", steps);
+      node.style.setProperty("--p", pos);
+      rider.classList.add("walking");
+      const pop = el("div", { class: "gainpop", "data-tier": tier }, `+${points * 10} km`);
+      pop.style.left = rider.offsetLeft + 20 + "px"; node.append(pop); setTimeout(() => pop.remove(), 1500);
+      const kick = setInterval(() => { const d = el("div", { class: "dust" }); d.style.left = rider.offsetLeft + 2 + "px"; node.append(d); setTimeout(() => d.remove(), 800); }, 120);
+      timer = setTimeout(() => { clearInterval(kick); rider.classList.remove("walking"); rider.classList.add("arrived"); }, dur);
+    }
+  };
+}
+let trailGame = null, trailResults = null;
+
+
 function show(id) {
   document.querySelectorAll("main > .screen").forEach(s => { s.hidden = s.id !== id; });
   window.scrollTo({ top: 0 });
@@ -977,6 +1051,7 @@ function startRound(mode) {
   else prompts = shuffled(DATA.prompts, Math.random).slice(0, CONFIG.PROMPTS_PER_ROUND);
   G = { mode, dayKey: todayKey, prompts, i: 0, results: [], raf: null, locked: false, best: 0 };
   Scene.setLandmark(0);
+  trailGame.reset(prompts.length * 100);
   show("screen-game");
   showPrompt();
 }
@@ -1052,6 +1127,7 @@ function finishPrompt(answer, how) {
   G.results.push(r);
   G.best = Math.max(G.best, r.tier);
   if (r.tier) Scene.travel(r.tier);
+  trailGame.advance(G.results.reduce((a, x) => a + x.points, 0), G.prompts.length * 100, r.points, r.tier);
 
   const t = tierInfo(r.tier);
   $("#answer-input").disabled = true;
@@ -1114,6 +1190,8 @@ function renderResults(mode, dayKey, results) {
   if (best) { line.dataset.tier = best; line.append(COPY.reachedLine(), el("b", {}, CONFIG.TIERS[best - 1].name)); }
   else line.textContent = COPY.reachedNone;
   Scene.setLandmark(best);
+  trailResults.reset(results.length * 100);
+  setTimeout(() => trailResults.advance(total, results.length * 100, total, best || 1), 350);   // replay the whole journey
   const rows = $("#result-rows"); rows.innerHTML = "";
   results.forEach(r => {
     const t = tierInfo(r.tier);
@@ -1183,6 +1261,8 @@ async function loadData() {
 /* ---------- Boot ---------- */
 async function boot() {
   applyCopy();
+  trailGame = makeTrail($("#trail-game"));
+  trailResults = makeTrail($("#trail-results"));
   const params = new URLSearchParams(location.search);
   const forced = params.get("date");
   if (forced && /^\d{4}-\d{2}-\d{2}$/.test(forced)) { todayKey = forced; previewDay = true; }
