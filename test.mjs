@@ -1,0 +1,46 @@
+// Run: node test.mjs — checks matching, tiers and daily selection against prompts.json.
+import fs from "node:fs";
+const html = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const core = html.split("// <core>")[1].split("// </core>")[0];
+const api = new Function(core + "; return { normalize, matchAnswer, indexPrompt, tierFor, oneIn, pickDaily, dayNumber, scoreAnswer, shareText, CONFIG };")();
+const data = JSON.parse(fs.readFileSync(new URL("./prompts.json", import.meta.url), "utf8"));
+let fail = 0;
+const ok = (cond, msg) => { if (!cond) { fail++; console.log("FAIL", msg); } };
+
+for (const p of [...data.prompts, ...data.dummy]) {
+  const c = api.indexPrompt(p);
+  c.forEach(x => { fail++; console.log("COLLISION", x); });
+  for (const a of p.answers) for (const n of [a.a, ...(a.alt || [])]) {
+    const m = api.matchAnswer(p, n);
+    ok(m.answer === a, `${p.id}: "${n}" -> ${m.answer ? m.answer.a : m.error} (expected ${a.a})`);
+  }
+}
+const P = id => data.prompts.find(p => p.id === id);
+const expect = [
+  ["prophets", "moses", "Musa"], ["prophets", "Ibrahim (AS)", "Ibrahim"], ["prophets", "abrahim", "Ibrahim"],
+  ["surahs", "al fatihah", "Al-Fatiha"], ["surahs", "Al-Fatiha", "Al-Fatiha"], ["surahs", "alfatiha", "Al-Fatiha"],
+  ["surahs", "surah yaseen", "Ya-Sin"], ["surahs", "36", "Ya-Sin"], ["surahs", "Al Baqara", "Al-Baqarah"],
+  ["months", "dhul hijja", "Dhu al-Hijjah"], ["months", "ramadhan", "Ramadan"],
+  ["daily-prayers", "zuhr prayer", "Dhuhr"], ["quran-animals", "cows", "Cow"], ["quran-animals", "spiders", "Spider"],
+  ["dynasties", "ottoman empire", "Ottoman"], ["famous-mosques", "the blue mosque", "Blue Mosque"],
+  ["sahaba", "Umar bin Khattab", "Umar ibn al-Khattab"], ["pillars", "fasting", "Sawm"], ["iftar", "pizza", null]
+];
+for (const [id, input, want] of expect) {
+  const m = api.matchAnswer(P(id), input);
+  ok((m.answer ? m.answer.a : null) === want, `${id}: "${input}" -> ${m.answer ? m.answer.a : m.error}, want ${want}`);
+}
+// Dummy: 1 = shallow, 5 = pearl
+for (const d of data.dummy) {
+  const s1 = api.scoreAnswer(d, api.matchAnswer(d, "1").answer), s5 = api.scoreAnswer(d, api.matchAnswer(d, "5").answer);
+  ok(s1.tier === 1 && s1.points === 10, `${d.id} 1 -> tier ${s1.tier}`);
+  ok(s5.tier === 5 && s5.points === 100, `${d.id} 5 -> tier ${s5.tier}`);
+  console.log(`${d.id}: "1" ${api.CONFIG.TIERS[s1.tier-1].name} 1 in ${s1.oneIn} | "5" ${api.CONFIG.TIERS[s5.tier-1].name} 1 in ${s5.oneIn}`);
+}
+const a = api.pickDaily(data.prompts, "2026-12-10", 7).map(p => p.id), b = api.pickDaily(data.prompts, "2026-12-10", 7).map(p => p.id);
+ok(a.join() === b.join() && new Set(a).size === 7, "daily deterministic");
+console.log("Day", api.dayNumber("2026-12-10"), a.join(", "));
+const tierDist = [0,0,0,0,0,0];
+data.prompts.forEach(p => p.answers.forEach(x => tierDist[api.scoreAnswer(p, x).tier]++));
+console.log("answers per tier 1..5:", tierDist.slice(1).join(" / "), "| total answers:", tierDist.reduce((s,n)=>s+n));
+console.log(fail ? `\n${fail} failure(s)` : "\nAll checks passed");
+process.exit(fail ? 1 : 0);
