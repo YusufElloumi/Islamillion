@@ -28,7 +28,8 @@ The last three stops follow the well-known hadith on the three mosques: Al-Masji
 | File | What it is |
 |---|---|
 | `index.html` | The whole app: HTML, CSS, pixel sprites and JS. No build step. |
-| `assets/desert.jpeg` | Pixel-art desert background. The caravan and landmarks are drawn on top of it. |
+| `desert-art.js` | The pixel-art desert background, painted in code with flat colours so it stays sharp on any screen. |
+| `preview.mjs` | `node preview.mjs 3 out.png` renders the background to a PNG without a browser, so you can tweak it. |
 | `prompts.json` | Prompts, accepted answers, aliases and rarity estimates. |
 | `embed.py` | Copies `prompts.json` into `index.html` so the page also works when opened from disk. |
 | `test.mjs` | Checks the logic: alias collisions, that every alias matches, the tiers, and the daily seed. |
