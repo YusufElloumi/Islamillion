@@ -2,7 +2,7 @@
 import fs from "node:fs";
 const html = fs.readFileSync(new URL("./index.html", import.meta.url), "utf8");
 const core = html.split("// <core>")[1].split("// </core>")[0];
-const api = new Function(core + "; return { normalize, matchAnswer, indexPrompt, tierFor, oneIn, pickDaily, dayNumber, scoreAnswer, shareText, CONFIG };")();
+const api = new Function(core + "; return { tierInfo, normalize, matchAnswer, indexPrompt, tierFor, oneIn, pickDaily, dayNumber, scoreAnswer, shareText, CONFIG };")();
 const data = JSON.parse(fs.readFileSync(new URL("./prompts.json", import.meta.url), "utf8"));
 let fail = 0;
 const ok = (cond, msg) => { if (!cond) { fail++; console.log("FAIL", msg); } };
@@ -33,14 +33,14 @@ for (const [id, input, want] of expect) {
 for (const d of data.dummy) {
   const s1 = api.scoreAnswer(d, api.matchAnswer(d, "1").answer), s5 = api.scoreAnswer(d, api.matchAnswer(d, "5").answer);
   ok(s1.tier === 1 && s1.points === 10, `${d.id} 1 -> tier ${s1.tier}`);
-  ok(s5.tier === 5 && s5.points === 100, `${d.id} 5 -> tier ${s5.tier}`);
+  ok(s5.tier === 6 && s5.points === 100, `${d.id} 5 -> tier ${s5.tier}`);
   console.log(`${d.id}: "1" ${api.CONFIG.TIERS[s1.tier-1].name} 1 in ${s1.oneIn} | "5" ${api.CONFIG.TIERS[s5.tier-1].name} 1 in ${s5.oneIn}`);
 }
 const a = api.pickDaily(data.prompts, "2026-12-10", 7).map(p => p.id), b = api.pickDaily(data.prompts, "2026-12-10", 7).map(p => p.id);
 ok(a.join() === b.join() && new Set(a).size === 7, "daily deterministic");
 console.log("Day", api.dayNumber("2026-12-10"), a.join(", "));
-const tierDist = [0,0,0,0,0,0];
+const tierDist = [0,0,0,0,0,0,0];
 data.prompts.forEach(p => p.answers.forEach(x => tierDist[api.scoreAnswer(p, x).tier]++));
-console.log("answers per tier 1..5:", tierDist.slice(1).join(" / "), "| total answers:", tierDist.reduce((s,n)=>s+n));
+console.log("answers per tier 1..6:", tierDist.slice(1).join(" / "), "| total answers:", tierDist.reduce((s,n)=>s+n));
 console.log(fail ? `\n${fail} failure(s)` : "\nAll checks passed");
 process.exit(fail ? 1 : 0);
