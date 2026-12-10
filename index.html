@@ -11,7 +11,7 @@
 <meta property="og:description" content="Seven prompts a day. Rare answers carry you from the desert road to Makkah.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230a0b1f'/%3E%3Crect x='3' y='4' width='10' height='9' fill='%23111'/%3E%3Crect x='3' y='6' width='10' height='1' fill='%23f2c14e'/%3E%3Crect x='3' y='4' width='10' height='1' fill='%23333'/%3E%3Crect x='0' y='13' width='16' height='3' fill='%23e8dcc0'/%3E%3C/svg%3E">
 <style>
 /* ============================================================
@@ -42,6 +42,7 @@
 
   --font-px: "Pixelify Sans", "VT323", ui-monospace, monospace;
   --font-txt: "VT323", ui-monospace, monospace;
+  --font-num: "Press Start 2P", ui-monospace, monospace;   /* clear, blocky digits */
 
   /* stepped 8-bit corners */
   --cut: polygon(0 10px,5px 10px,5px 5px,10px 5px,10px 0,calc(100% - 10px) 0,calc(100% - 10px) 5px,calc(100% - 5px) 5px,calc(100% - 5px) 10px,100% 10px,100% calc(100% - 10px),calc(100% - 5px) calc(100% - 10px),calc(100% - 5px) calc(100% - 5px),calc(100% - 10px) calc(100% - 5px),calc(100% - 10px) 100%,10px 100%,10px calc(100% - 5px),5px calc(100% - 5px),5px calc(100% - 10px),0 calc(100% - 10px));
@@ -239,6 +240,29 @@ dialog li { margin: 4px 0; }
   .timebar { margin: 8px 74px 0 62px; }
   .pixel-panel { padding: 22px 18px; }
   .stats-grid .n { font-size: 26px; }
+}
+/* ============================================================
+   Numbers: Press Start 2P for unambiguous digits (5 vs S, 0 vs O)
+   ============================================================ */
+.clock, .hud-val.score, .big-score, .reward .gain, .log .p, .journey .pt, .stats-grid .n, .countdown, .bar > span:last-child, .tnum {
+  font-family: var(--font-num); font-weight: 400; letter-spacing: 0; font-variant-numeric: normal;
+}
+.tnum { font-size: .62em; vertical-align: .08em; }
+.answer-input { font-variant-numeric: normal; }
+.clock { font-size: 20px; }
+.hud-val.score { font-size: 20px; line-height: 34px; }
+.big-score { font-size: clamp(40px, 11vw, 60px); line-height: 1.1; }
+.big-score span { font-size: .4em; }
+.reward .gain { font-size: 18px; margin-top: 4px; }
+.log .p { font-size: 16px; }
+.journey .pt { font-size: 14px; }
+.stats-grid .n { font-size: 22px; line-height: 1.6; }
+.countdown { font-size: .72em; }
+.bar > span:last-child { font-size: 12px; }
+@media (max-width: 560px) {
+  .clock { font-size: 17px; }
+  .hud-val.score { font-size: 16px; line-height: 28px; }
+  .stats-grid .n { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -891,6 +915,12 @@ function loadStats() {
    ============================================================ */
 const $ = sel => document.querySelector(sel);
 const el = (tag, attrs = {}, text) => { const n = document.createElement(tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; return n; };
+/** Sets text, wrapping digit runs in <span class="tnum"> so numbers use the clear pixel numeral font. */
+function setNumText(node, str) {
+  node.textContent = "";
+  String(str).split(/(\d[\d,.]*)/).forEach((part, i) => { if (!part) return; node.append(i % 2 ? el("span", { class: "tnum" }, part) : document.createTextNode(part)); });
+  return node;
+}
 const pxImg = (name, cls) => { const i = el("img", { class: "px " + (cls || ""), alt: "" }); i.src = spriteURL(name); return i; };
 
 let DATA = null, G = null, todayKey = null, previewDay = false;
@@ -910,7 +940,7 @@ function applyCopy() {
     const prev = t.tier > 1 ? CONFIG.TIERS[t.tier - 2].minPct : null;
     const range = prev == null ? `${t.minPct}%+ of players` : t.minPct === 0 ? `under ${prev}% of players` : `${t.minPct}–${prev}% of players`;
     const row = el("div", { class: "stop", "data-tier": t.tier });
-    const mid = el("div"); mid.append(el("div", { class: "nm" }, t.name), el("div", { class: "rr" }, range));
+    const mid = el("div"); mid.append(el("div", { class: "nm" }, t.name), setNumText(el("div", { class: "rr" }), range));
     row.append(pxImg(t.sprite), mid, el("div", { class: "pt" }, `${t.points}`));
     j.append(row);
   });
@@ -930,7 +960,7 @@ function tickCountdown() {
 /* ---------- Home ---------- */
 function renderHome() {
   G = null;
-  $("#home-day").textContent = COPY.dayLabel(dayNumber(todayKey));
+  setNumText($("#home-day"), COPY.dayLabel(dayNumber(todayKey)));
   $("#home-title").textContent = COPY.homeTitle;
   const played = Store.get("daily:" + todayKey, null);
   $("#home-fresh").hidden = !!played;
@@ -959,7 +989,7 @@ function renderHud() {
     else if (i === G.i) b.className = "active";
     blocks.append(b);
   });
-  $("#hud-round").textContent = COPY.roundOf(Math.min(G.i + 1, G.prompts.length), G.prompts.length);
+  setNumText($("#hud-round"), COPY.roundOf(Math.min(G.i + 1, G.prompts.length), G.prompts.length));
   $("#hud-score").textContent = G.results.reduce((s, r) => s + r.points, 0);
   const best = $("#hud-reached");
   best.textContent = G.best ? CONFIG.TIERS[G.best - 1].short : COPY.hudStart;
@@ -970,8 +1000,8 @@ function showPrompt() {
   const prompt = G.prompts[G.i];
   G.locked = false;
   $("#stage-ask").hidden = false; $("#stage-reward").hidden = true;
-  $("#prompt-num").textContent = COPY.promptNum(G.i + 1, G.prompts.length);
-  $("#prompt-text").textContent = prompt.text;
+  setNumText($("#prompt-num"), COPY.promptNum(G.i + 1, G.prompts.length));
+  setNumText($("#prompt-text"), prompt.text);
   $("#feedback").textContent = "";
   const input = $("#answer-input"); input.value = ""; input.disabled = false;
   renderHud();
@@ -1030,10 +1060,10 @@ function finishPrompt(answer, how) {
   $("#rw-icon").src = spriteURL(t.sprite);
   $("#rw-sub").textContent = answer ? COPY.arrivedAt : COPY.lostSub;
   $("#rw-tier").textContent = t.name;
-  $("#rw-answer").textContent = answer ? answer.a : (how === "timeout" ? COPY.timesUp : COPY.passed);
+  setNumText($("#rw-answer"), answer ? answer.a : (how === "timeout" ? COPY.timesUp : COPY.passed));
   $("#rw-gain").textContent = COPY.gain(r.points);
-  if (answer) $("#rw-text").textContent = `${t.text} ${COPY.oneIn(r.oneIn)}`;
-  else $("#rw-text").textContent = prompt.sacred ? COPY.lostText : `${COPY.lostText} ${examples(prompt)}`;   // never list sacred names on a miss
+  if (answer) setNumText($("#rw-text"), `${t.text} ${COPY.oneIn(r.oneIn)}`);
+  else setNumText($("#rw-text"), prompt.sacred ? COPY.lostText : `${COPY.lostText} ${examples(prompt)}`);   // never list sacred names on a miss
   const last = G.i === G.prompts.length - 1;
   const next = $("#btn-next"); next.textContent = last ? COPY.seeResults : COPY.next;
   renderHud();
@@ -1074,7 +1104,7 @@ function endRound() {
 
 function renderResults(mode, dayKey, results) {
   const total = results.reduce((s, r) => s + r.points, 0);
-  $("#results-eyebrow").textContent = mode === "daily" ? COPY.resultsEyebrowDaily(dayNumber(dayKey)) : mode === "test" ? COPY.resultsEyebrowTest : COPY.resultsEyebrowPractice;
+  setNumText($("#results-eyebrow"), mode === "daily" ? COPY.resultsEyebrowDaily(dayNumber(dayKey)) : mode === "test" ? COPY.resultsEyebrowTest : COPY.resultsEyebrowPractice);
   $("#results-title").textContent = COPY.resultsTitle;
   $("#total-score").textContent = total;
   $("#total-max").textContent = results.length * 100;
@@ -1090,8 +1120,8 @@ function renderResults(mode, dayKey, results) {
     const li = el("li", { "data-tier": r.tier });
     const meta = el("div");
     meta.append(el("div", { class: "q" }, r.short));
-    const a = el("div", { class: "a" }, r.answer || (r.how === "timeout" ? COPY.timesUp : COPY.passed));
-    a.append(el("small", {}, r.tier ? `${t.short} · ${COPY.oneInShort(r.oneIn)}` : t.short));
+    const a = setNumText(el("div", { class: "a" }), r.answer || (r.how === "timeout" ? COPY.timesUp : COPY.passed));
+    a.append(setNumText(el("small"), r.tier ? `${t.short} · ${COPY.oneInShort(r.oneIn)}` : t.short));
     meta.append(a);
     li.append(pxImg(t.sprite), meta, el("span", { class: "p" }, r.points));
     rows.append(li);
