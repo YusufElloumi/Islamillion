@@ -182,6 +182,38 @@ p { color: var(--muted); margin: 0 0 12px; }
 .trail .dust { position: absolute; bottom: 20px; width: 4px; height: 4px; background: #d9b077; animation: dust .7s steps(5) forwards; pointer-events: none; }
 @keyframes dust { to { opacity: 0; transform: translate(-14px, -10px); } }
 
+/* Reveal sequence: the camel travels stop by stop before the result lands */
+.voyage { width: min(620px, 100%); margin: clamp(20px, 5vh, 60px) auto 0; text-align: center; box-shadow: 0 0 0 2px var(--line) inset; }
+.voyage-answer { font: 600 clamp(26px, 7vw, 38px)/1.1 var(--font-px); color: #fff; margin: 8px 0 18px; overflow-wrap: anywhere; text-shadow: 3px 3px #000; }
+.voyage-track { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding-top: 34px; }
+.voyage-track::before { content: ""; position: absolute; left: 8%; right: 8%; top: calc(34px + clamp(17px, 4.5vw, 26px)); height: 4px; background: repeating-linear-gradient(90deg, #6f6a8f 0 8px, transparent 8px 14px); }
+.vstop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; filter: grayscale(1) brightness(.5); opacity: .55; }
+.vstop img { width: clamp(34px, 9vw, 52px); height: clamp(34px, 9vw, 52px); }
+.vstop span { font: 600 clamp(8px, 2.3vw, 12px) var(--font-px); letter-spacing: 1px; color: var(--tier); text-transform: uppercase; white-space: nowrap; }
+.vstop.lit { filter: none; opacity: 1; }
+.vstop.lit img { animation: hop .3s steps(3); }
+.vstop.final img { animation: hop .3s steps(3), finalglow 1s steps(4) infinite .3s; }
+@keyframes hop { 50% { transform: translateY(-8px) scale(1.15); } }
+@keyframes finalglow { 50% { filter: drop-shadow(0 0 10px var(--tier)); } }
+.vcamel { position: absolute; top: 0; left: 0; width: 40px; height: 26px; transition: left .26s steps(5); z-index: 2; }
+.vcamel img { width: 40px; height: 26px; display: block; }
+.vcamel.walking img { animation: trot .2s steps(2) infinite; }
+.vcamel.stumble img { animation: stumble .5s steps(5) 2; }
+.voyage-status { margin-top: 18px; font: 600 15px var(--font-px); letter-spacing: 3px; color: var(--muted); text-transform: uppercase; min-height: 22px; }
+.voyage-status.pulse { animation: blink .5s steps(2) infinite; color: var(--gold); }
+.voyage-odds { font: 22px var(--font-num); color: var(--gold); margin-top: 10px; min-height: 30px; text-shadow: 3px 3px #000; }
+.voyage-skip { display: block; margin: 14px auto 0; }
+#flash { position: fixed; inset: 0; z-index: 15; pointer-events: none; opacity: 0; background: var(--tier, #fff); }
+#flash.go { animation: flash .6s steps(6) forwards; }
+@keyframes flash { from { opacity: .8; } to { opacity: 0; } }
+.shell.quake { animation: quake .45s steps(8); }
+@keyframes quake { 0%, 100% { transform: none; } 20% { transform: translate(-7px, 3px); } 40% { transform: translate(6px, -4px); } 60% { transform: translate(-4px, -2px); } 80% { transform: translate(3px, 2px); } }
+.reward.enter { animation: slam .5s steps(6); }
+@keyframes slam { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.1); opacity: 1; } 100% { transform: scale(1); } }
+#fx { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
+.spark { position: absolute; width: 6px; height: 6px; background: var(--tier); box-shadow: 2px 2px 0 #0006; animation: burst .9s steps(9) forwards; }
+@keyframes burst { to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+
 /* Reward */
 .reward { width: min(540px, 100%); text-align: center; margin: clamp(24px, 6vh, 70px) auto 0; padding: 28px 24px; box-shadow: 0 0 0 2px var(--tier) inset, 0 0 40px color-mix(in srgb, var(--tier) 25%, transparent); }
 .reward .tier-icon { width: 112px; height: 112px; display: block; margin: 0 auto 6px; }
@@ -300,6 +332,8 @@ dialog li { margin: 4px 0; }
 <canvas id="scene" aria-hidden="true"></canvas>
 <div id="shade" aria-hidden="true"></div>
 <div id="scanlines" aria-hidden="true"></div>
+<div id="flash" aria-hidden="true"></div>
+<div id="fx" aria-hidden="true"></div>
 
 <div class="shell">
   <header>
@@ -376,6 +410,17 @@ dialog li { margin: 4px 0; }
           <div class="inline-error" id="feedback" role="status"></div>
           <div class="below-input"><span data-copy="enterHint"></span><button class="link" type="button" id="btn-skip" data-copy="skip"></button></div>
         </form>
+      </div>
+
+      <div class="stage" id="stage-voyage" hidden>
+        <div class="voyage pixel-panel">
+          <div class="eyebrow" data-copy="voyageEyebrow"></div>
+          <div class="voyage-answer" id="vy-answer"></div>
+          <div class="voyage-track" id="vy-track"></div>
+          <div class="voyage-status" id="vy-status"></div>
+          <div class="voyage-odds" id="vy-odds"></div>
+        </div>
+        <button class="link voyage-skip" type="button" id="btn-skip-voyage" data-copy="skipVoyage"></button>
       </div>
 
       <div class="stage" id="stage-reward" hidden>
@@ -494,6 +539,11 @@ const COPY = {
   timesUp: "Time's up",
   passed: "Passed",
   arrivedAt: "You arrived at",
+  voyageEyebrow: "Your answer",
+  voyageGo: "Travelling",
+  voyageArrive: "Arriving at…",
+  voyageLost: "The caravan waits…",
+  skipVoyage: "Skip ▸▸",
   lostSub: "No answer",
   lostName: "Lost in the sands",
   lostText: "The caravan moves on without you this time.",
@@ -1005,6 +1055,14 @@ const Sfx = (() => {
       notes.forEach((f, i) => tone(f, i * 0.075, 0.12, { vol: 0.18 }));
       if (tier >= 6) tone(HIJAZ[HIJAZ.length - 1], notes.length * 0.075, 0.45, { type: "triangle", vol: 0.22 });
     },
+    /** Passing a stop on the reveal: a hoof pair and a rising note. */
+    stop(i) { clop(0, i % 2 === 0); clop(0.09, i % 2 === 1); tone(HIJAZ[Math.min(i * 2, HIJAZ.length - 1)], 0.02, 0.16, { vol: 0.16 }); },
+    /** The result lands: a low hit, then the arrival jingle; rare stops get a bigger fanfare. */
+    reveal(tier) {
+      tone(90, 0, 0.25, { type: "triangle", vol: 0.45, slideTo: 50 });
+      setTimeout(() => this.arrive(tier), 60);
+      if (tier >= 4) [0, 1, 2].forEach(k => tone(HIJAZ[4 + k * 2] || HIJAZ[HIJAZ.length - 1], 0.5 + k * 0.1, 0.18, { type: "triangle", vol: 0.2 }));
+    },
     stumble() { tone(220, 0, 0.35, { slideTo: 70, vol: 0.2 }); clop(0.05, false); },
     wrong() { tone(140, 0, 0.12, { type: "sawtooth", vol: 0.12 }); }
   };
@@ -1038,12 +1096,12 @@ function makeTrail(node) {
   return {
     reset(max) { clearTimeout(timer); pos = 0; node.style.setProperty("--dur", "0ms"); node.style.setProperty("--p", 0); rider.className = "rider"; label(0, max); },
     /** Walk forward: distance and walk time scale with the points just earned. */
-    advance(total, max, points, tier) {
+    advance(total, max, points, tier, silent) {
       clearTimeout(timer);
       rider.className = "rider";
       void rider.offsetWidth;
       label(total, max);
-      if (!points) { rider.classList.add("stumble"); Sfx.stumble(); return; }
+      if (!points) { rider.classList.add("stumble"); if (!silent) Sfx.stumble(); return; }
       const dur = Math.min(2600, 500 + points * 14), steps = Math.min(40, Math.max(4, Math.round(points / 5)));
       pos = total / max;
       node.style.setProperty("--dur", dur + "ms"); node.style.setProperty("--steps", steps);
@@ -1052,8 +1110,8 @@ function makeTrail(node) {
       const pop = el("div", { class: "gainpop", "data-tier": tier }, `+${points * 10} km`);
       pop.style.left = rider.offsetLeft + 20 + "px"; node.append(pop); setTimeout(() => pop.remove(), 1500);
       const kick = setInterval(() => { const d = el("div", { class: "dust" }); d.style.left = rider.offsetLeft + 2 + "px"; node.append(d); setTimeout(() => d.remove(), 800); }, 120);
-      Sfx.walk(dur);
-      timer = setTimeout(() => { clearInterval(kick); rider.classList.remove("walking"); rider.classList.add("arrived"); Sfx.arrive(tier); }, dur);
+      if (!silent) Sfx.walk(dur);
+      timer = setTimeout(() => { clearInterval(kick); rider.classList.remove("walking"); rider.classList.add("arrived"); if (!silent) Sfx.arrive(tier); }, dur);
     }
   };
 }
@@ -1094,6 +1152,7 @@ function tickCountdown() {
 
 /* ---------- Home ---------- */
 function renderHome() {
+  if (G && G.voyage) G.voyage.skip();   // cancel any reveal still playing
   G = null;
   setNumText($("#home-day"), COPY.dayLabel(dayNumber(todayKey)));
   $("#home-title").textContent = COPY.homeTitle;
@@ -1178,23 +1237,84 @@ function submitAnswer(e) {
   input.select();
 }
 
-function finishPrompt(answer, how) {
+async function finishPrompt(answer, how) {
   if (!G || G.locked) return;
   G.locked = true;
   stopTimer();
-  const prompt = G.prompts[G.i];
+  const round = G, prompt = G.prompts[G.i];
   const r = answer ? scoreAnswer(prompt, answer) : { promptId: prompt.id, answer: null, pct: null, tier: 0, points: 0, oneIn: null, how };
   if (answer && G.mode === "daily" && !previewDay) Rarity.record(G.dayKey, prompt.id, answer.a);
   r.short = prompt.short || prompt.text;
   G.results.push(r);
+
+  $("#answer-input").disabled = true;
+  $("#stage-ask").hidden = true; $("#stage-reward").hidden = true; $("#stage-voyage").hidden = false;
+  await runVoyage(r, answer ? answer.a : (how === "timeout" ? COPY.timesUp : COPY.passed));
+  if (G !== round) return;               // player left mid-reveal
+  showReward(prompt, r, answer, how);
+}
+
+/** The suspense: the camel walks stop by stop (slowing down) while the odds counter climbs. */
+function runVoyage(r, label) {
+  return new Promise(resolve => {
+    const stops = [...document.querySelectorAll("#vy-track .vstop")], cam = $("#vy-camel");
+    const status = $("#vy-status"), odds = $("#vy-odds");
+    stops.forEach(st => st.classList.remove("lit", "final"));
+    cam.className = "vcamel"; odds.textContent = ""; status.className = "voyage-status";
+    setNumText($("#vy-answer"), label);
+    const place = i => { const st = stops[i]; cam.style.left = (st.offsetLeft + st.offsetWidth / 2 - 20) + "px"; };
+    cam.style.transition = "none"; place(0); void cam.offsetWidth; cam.style.transition = "";
+    const timers = []; let done = false;
+    const finish = () => {
+      if (done) return; done = true;
+      timers.forEach(clearTimeout);
+      cam.classList.remove("walking"); status.classList.remove("pulse");
+      if (r.tier) {
+        stops.forEach((st, i) => st.classList.toggle("lit", i < r.tier));
+        stops[r.tier - 1].classList.add("final"); place(r.tier - 1);
+        setNumText(odds, COPY.oneInShort(r.oneIn));
+      }
+      if (G) G.voyage = null;
+      resolve();
+    };
+    G.voyage = { skip: finish };
+    setTimeout(() => $("#btn-skip-voyage").focus({ preventScroll: true }), 30);
+    if (!r.tier) {
+      status.textContent = COPY.voyageLost; cam.classList.add("stumble"); Sfx.stumble();
+      timers.push(setTimeout(finish, 1100));
+      return;
+    }
+    status.textContent = COPY.voyageGo; status.classList.add("pulse");
+    let at = 250;
+    for (let i = 0; i < r.tier; i++) {
+      timers.push(setTimeout(() => {
+        place(i); cam.classList.add("walking"); stops[i].classList.add("lit"); Sfx.stop(i);
+        setNumText(odds, COPY.oneInShort(Math.max(2, Math.round(Math.pow(r.oneIn, (i + 1) / r.tier)))));
+      }, at));
+      at += 330 + i * 120;               // each leg a little slower: the tension builds
+    }
+    timers.push(setTimeout(() => { cam.classList.remove("walking"); status.textContent = COPY.voyageArrive; }, at));
+    at += r.tier >= 4 ? 750 : 350;       // longer pause before a rare reveal
+    timers.push(setTimeout(finish, at));
+  });
+}
+
+function buildVoyageTrack() {
+  const tr = $("#vy-track"); tr.innerHTML = "";
+  CONFIG.TIERS.forEach(t => { const d = el("div", { class: "vstop", "data-tier": t.tier }); d.append(pxImg(t.sprite), el("span", {}, t.short)); tr.append(d); });
+  const cam = el("div", { class: "vcamel", id: "vy-camel" }); cam.append(pxImg("traveler")); tr.append(cam);
+}
+
+/** The payoff: result card slams in, with flash, quake and sparks for the rare stops. */
+function showReward(prompt, r, answer, how) {
   G.best = Math.max(G.best, r.tier);
   if (r.tier) Scene.travel(r.tier);
-  trailGame.advance(G.results.reduce((a, x) => a + x.points, 0), G.prompts.length * 100, r.points, r.tier);
+  trailGame.advance(G.results.reduce((a, x) => a + x.points, 0), G.prompts.length * 100, r.points, r.tier, true);
 
   const t = tierInfo(r.tier);
-  $("#answer-input").disabled = true;
-  $("#stage-ask").hidden = true; $("#stage-reward").hidden = false;
-  $("#reward").dataset.tier = r.tier;
+  $("#stage-voyage").hidden = true; $("#stage-reward").hidden = false;
+  const card = $("#reward");
+  card.dataset.tier = r.tier;
   $("#rw-icon").src = spriteURL(t.sprite);
   $("#rw-sub").textContent = answer ? COPY.arrivedAt : COPY.lostSub;
   $("#rw-tier").textContent = t.name;
@@ -1205,7 +1325,27 @@ function finishPrompt(answer, how) {
   const last = G.i === G.prompts.length - 1;
   const next = $("#btn-next"); next.textContent = last ? COPY.seeResults : COPY.next;
   renderHud();
-  setTimeout(() => next.focus({ preventScroll: true }), 30);
+
+  card.classList.remove("enter"); void card.offsetWidth; card.classList.add("enter");
+  if (r.tier) {
+    Sfx.reveal(r.tier);
+    const flash = $("#flash"); flash.dataset.tier = r.tier; flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go");
+    if (r.tier >= 4) { const sh = $(".shell"); sh.classList.remove("quake"); void sh.offsetWidth; sh.classList.add("quake"); }
+    if (r.tier >= 3) sparks(r.tier, r.tier * 7);
+  }
+  setTimeout(() => next.focus({ preventScroll: true }), 350);   // small delay so a held Enter doesn't skip the result
+}
+
+function sparks(tier, n) {
+  const fx = $("#fx"), box = $("#rw-icon").getBoundingClientRect();
+  const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+  for (let i = 0; i < n; i++) {
+    const sp = el("i", { class: "spark", "data-tier": tier }), ang = Math.random() * Math.PI * 2, dist = 60 + Math.random() * 120;
+    sp.style.left = cx + "px"; sp.style.top = cy + "px";
+    sp.style.setProperty("--dx", Math.round(Math.cos(ang) * dist / 4) * 4 + "px");
+    sp.style.setProperty("--dy", Math.round(Math.sin(ang) * dist / 4) * 4 + "px");
+    fx.append(sp); setTimeout(() => sp.remove(), 1000);
+  }
 }
 
 function examples(prompt) {
@@ -1325,6 +1465,11 @@ async function boot() {
   applyCopy();
   trailGame = makeTrail($("#trail-game"));
   trailResults = makeTrail($("#trail-results"));
+  buildVoyageTrack();
+  $("#btn-skip-voyage").addEventListener("click", () => G && G.voyage && G.voyage.skip());
+  document.addEventListener("keydown", e => {
+    if (G && G.voyage && (e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); G.voyage.skip(); }
+  });
   const params = new URLSearchParams(location.search);
   const forced = params.get("date");
   if (forced && /^\d{4}-\d{2}-\d{2}$/.test(forced)) { todayKey = forced; previewDay = true; }
